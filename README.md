@@ -3,7 +3,7 @@
 Persönliche Arbeitszeiterfassung als Web-App für Handy und Laptop.
 Gebaut für Vertrauensarbeitszeit im Home Office mit vielen Terminen unterwegs.
 
-**Aktuelle Version: 1.0.6.** Alle Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
+**Aktuelle Version: 1.1.0.** Alle Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
 
 App öffnen: <https://oez58.github.io/Zeitkonto-/>
 
@@ -15,6 +15,8 @@ App öffnen: <https://oez58.github.io/Zeitkonto-/>
 - **Pausen:** Dauer in Minuten auf "Heute", Lücken zwischen Blöcken zählen mit, Summe bei mehreren Pausen.
 - **Nachtragen und Bearbeiten:** jeder Tag frei editierbar.
 - **Saldo:** Überstunden in Stunden und Tagen. Startsaldo möglich. Persönliche Grenze mit Hinweis.
+- **Ausblick:** Soll für den ganzen Monat und das ganze Jahr, noch zu arbeiten, einmal allein und einmal mit Überstunden verrechnet.
+- **Reisekonto (inoffiziell):** freie Zeit bei Reisen mit Übernachtung, mit und ohne Nachtruhe. Stunden lassen sich nachvollziehbar aufs Überstundenkonto umbuchen.
 - **Woche, Monat, Jahr:** Balken mit Soll-Linie, Kalender mit Farben, Saldo-Verlauf.
 - **Feiertage Baden-Württemberg:** automatisch, inklusive Ostern und Fronleichnam.
 - **Heiligabend und Silvester:** normaler Tag, halber Tag geschenkt oder ganz frei.
@@ -25,7 +27,7 @@ App öffnen: <https://oez58.github.io/Zeitkonto-/>
 - **Kunden-Auswertung:** Zeit pro Kunde je Monat, Jahr oder gesamt.
 - **Soll-Historie:** neue Wochenstunden ab Stichtag, alte Monate bleiben korrekt.
 - **Monatsabschluss:** Monat sperren und als Bericht sichern.
-- **Excel-Export:** Tage, Zeitblöcke, Monate, Kunden, Urlaub.
+- **Excel-Export:** Tage, Zeitblöcke, Monate, Kunden, Urlaub, Reisen, Umbuchungen.
 - **Backup:** unverschlüsselte JSON-Datei für das Gerät, dazu eine verschlüsselte Datei für OneDrive. Erinnerung nach 14 Tagen.
 - **Speicherschutz:** Hinweis, wenn Android den Speicher nicht dauerhaft schützt.
 - **OneDrive-Sync:** verschlüsselt, nur im App-Ordner. Optional.

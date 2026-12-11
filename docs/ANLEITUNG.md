@@ -151,12 +151,44 @@ Wichtig am iPhone: Die Home-Bildschirm-App hat ihren eigenen Speicher. Daten aus
 
 ---
 
+## Reisen mit Übernachtung und Reisekonto
+
+Das Reisekonto ist inoffiziell und nur für dich. Es sammelt die Zeit, die du bei Reisen mit Übernachtung weg von zuhause bist, ohne zu arbeiten. Zum Beispiel für Gespräche über Freizeitausgleich.
+
+**Reise erfassen:**
+
+1. Arbeitszeit wie immer stempeln: **Reise**, **Kunde**, **HQ MUC** und so weiter. Abends ausstempeln, morgens wieder einstempeln.
+2. Auf **Heute** auf die Kachel **Reisekonto** tippen, dann **+ Reise mit Übernachtung**. Oder im Tag unter **Bearbeiten** auf **+ Reise mit Übernachtung ab diesem Tag**.
+3. Abfahrt zuhause und Ankunft zuhause eintragen. Die Ankunft darf leer bleiben, solange du unterwegs bist.
+4. Die App zeigt sofort: weg von zuhause, davon gearbeitet, frei mit Nacht, frei ohne Nachtruhe.
+
+**Umbuchen aufs Überstundenkonto:**
+
+1. Im Reisekonto auf **Umbuchen** tippen.
+2. Stunden eintragen (z.B. `4:30`), Datum und eine Notiz. Mehr als verfügbar geht nicht.
+3. Ab diesem Datum zählen die Stunden im Saldo. Im Reisekonto gehen sie runter.
+4. Jede Umbuchung steht in der Liste. Mit **×** machst du sie rückgängig.
+
+Umgebucht wird nur der Wert **ohne Nachtruhe**. Die Nachtruhe stellst du unter **Mehr, Einstellungen, Reisekonto** ein. Standard: 23 bis 7 Uhr.
+
+Im Excel-Bericht stehen alle Reisen und Umbuchungen auf eigenen Blättern. Dazu die Spalte "davon aus Reisekonto". So ist alles offen und nachvollziehbar.
+
+## Ausblick: Wie viel muss ich noch arbeiten?
+
+In **Monat** und im **Jahr** steht der Ausblick:
+
+- **Soll im ganzen Monat:** inklusive Feiertage und Urlaub, auch für die Tage, die noch kommen.
+- **Noch zu arbeiten, nur dieser Monat:** Soll minus schon gearbeitet.
+- **Noch zu arbeiten, mit Überstunden:** zusätzlich minus Überstunden aus den Vormonaten und minus Umbuchungen. Reicht dein Polster, steht dort **Ziel erreicht** mit dem Puffer.
+
+---
+
 ## Updates einspielen
 
 Die App liegt im Repository `Oez58/Zeitkonto-` und läuft unter <https://oez58.github.io/Zeitkonto-/>.
 
 1. Geänderte Dateien auf GitHub hochladen (**Add file, Upload files**). Gleichnamige Dateien werden ersetzt. Oder Claude lädt sie direkt hoch.
-2. In `sw.js` und `js/version.js` die Versionsnummer gleich erhöhen, z.B. von `1.0.6` auf `1.0.7`.
+2. In `sw.js` und `js/version.js` die Versionsnummer gleich erhöhen, z.B. von `1.1.0` auf `1.1.1`.
 3. In `CHANGELOG.md` einen Abschnitt für die neue Version ergänzen.
 4. Ein bis zwei Minuten warten.
 5. App schließen und neu öffnen. Es erscheint **Neue Version verfügbar**. Auf **Jetzt aktualisieren** tippen.

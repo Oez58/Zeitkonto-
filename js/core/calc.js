@@ -305,7 +305,170 @@ export function balanceThrough(state, through, now = null, today = todayISO()) {
     if (date < s.trackingStart || date > through || !hasContent(d)) continue;
     total += evalDay(state, date, now, today).diffMin;
   }
+  total += transfersTotal(state, s.trackingStart, through);
   return total;
+}
+
+// ---------- Reisekonto ----------
+// Eine Reise mit Übernachtung läuft von der Abfahrt zuhause bis zur Ankunft zuhause.
+// Reisekonto = Zeit weg von zuhause, in der nicht gearbeitet wurde. Zwei Werte:
+// "alles" (auch die Nacht) und "ohne Nachtruhe" (Fenster aus settings.nightRest zählt nicht).
+// Nur "ohne Nachtruhe" kann auf das Überstundenkonto umgebucht werden.
+
+const MAX_TRIP_DAYS = 45;
+
+function dayIndex(base, date) {
+  const a = Date.UTC(+base.slice(0, 4), +base.slice(5, 7) - 1, +base.slice(8, 10));
+  const b = Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10));
+  return Math.round((b - a) / 86400000);
+}
+
+/** Minuten einer Reise. now: { date, min } für eine laufende Reise ohne Ende. */
+export function tripMinutes(state, trip, now = null) {
+  const res = { awayMin: 0, workMin: 0, freeMin: 0, freeNoNightMin: 0, nightMin: 0, open: !trip?.end, valid: false };
+  if (!trip || trip.deleted || !trip.start) return res;
+  const s = state.settings;
+  const base = trip.start.slice(0, 10);
+  const off = (date, hm) => dayIndex(base, date) * 1440 + toMin(hm);
+  const startOff = toMin(trip.start.slice(11));
+  let endOff;
+  if (trip.end) endOff = off(trip.end.slice(0, 10), trip.end.slice(11));
+  else if (now) endOff = dayIndex(base, now.date) * 1440 + Math.floor(now.min);
+  else return res;
+  const L = Math.min(endOff - startOff, MAX_TRIP_DAYS * 1440);
+  if (!(L > 0)) return res;
+  res.valid = true;
+  const work = new Uint8Array(L);
+  const mark = (a, b, v) => {
+    const from = Math.max(0, a - startOff);
+    const to = Math.min(L, b - startOff);
+    let hit = false;
+    for (let i = from; i < to; i++) {
+      work[i] = v;
+      hit = true;
+    }
+    return hit;
+  };
+  const lastDate = addDays(base, Math.ceil((startOff + L) / 1440));
+  let extra = 0;
+  for (let d = addDays(base, -1); d <= lastDate; d = addDays(d, 1)) {
+    const day = state.days[d];
+    if (!hasContent(day)) continue;
+    const span = (iv) => {
+      const a = toMin(iv.start);
+      if (a == null) return null;
+      let b;
+      if (iv.end) {
+        b = toMin(iv.end);
+        if (b == null) return null;
+        if (b < a) b += 1440;
+      } else if (now && now.date === d) b = Math.floor(now.min);
+      else return null;
+      const o = dayIndex(base, d) * 1440;
+      return [o + a, o + b];
+    };
+    let touched = false;
+    for (const b of day.blocks) {
+      if (b.place === TRAVEL_PLACE && !s.countTravel) continue; // Reisezeit, die nicht als Arbeit zählt
+      const sp = span(b);
+      if (sp && mark(sp[0], sp[1], 1)) touched = true;
+    }
+    for (const p of day.pauses) {
+      const sp = span(p);
+      if (sp) mark(sp[0], sp[1], 0);
+    }
+    if (touched) extra += day.pauseExtraMin || 0;
+  }
+  const nf = toMin(s.nightRest?.from ?? '23:00');
+  const nt = toMin(s.nightRest?.to ?? '07:00');
+  const isNight = (m) => (nf === nt ? false : nf < nt ? m >= nf && m < nt : m >= nf || m < nt);
+  let workCount = 0;
+  let freeNoNight = 0;
+  let night = 0;
+  for (let i = 0; i < L; i++) {
+    const m = (startOff + i) % 1440;
+    const n = isNight(m);
+    if (n) night++;
+    if (work[i]) workCount++;
+    else if (!n) freeNoNight++;
+  }
+  extra = Math.min(extra, workCount);
+  res.awayMin = L;
+  res.workMin = workCount - extra;
+  res.freeMin = L - res.workMin;
+  res.freeNoNightMin = freeNoNight + extra;
+  res.nightMin = night;
+  return res;
+}
+
+/** Alle Reisen (neueste zuerst) mit ihren Minuten. Optional nur Reisen, die im Zeitraum beginnen. */
+export function tripList(state, now = null, from = null, to = null) {
+  return Object.values(state.trips || {})
+    .filter((t) => !t.deleted && t.start && (!from || t.start.slice(0, 10) >= from) && (!to || t.start.slice(0, 10) <= to))
+    .sort((a, b) => (a.start < b.start ? 1 : -1))
+    .map((t) => ({ trip: t, ...tripMinutes(state, t, now) }));
+}
+
+/** Umbuchungen (neueste zuerst), optional im Zeitraum. */
+export function transferList(state, from = null, to = null) {
+  return Object.values(state.transfers || {})
+    .filter((t) => !t.deleted && t.date && (!from || t.date >= from) && (!to || t.date <= to))
+    .sort((a, b) => (a.date === b.date ? b.updatedAt - a.updatedAt : a.date < b.date ? 1 : -1));
+}
+
+export function transfersTotal(state, from = null, to = null) {
+  return transferList(state, from, to).reduce((a, t) => a + t.min, 0);
+}
+
+/** Stand des Reisekontos. balanceMin = umbuchbar ("ohne Nachtruhe" minus Umbuchungen). */
+export function travelAccount(state, now = null) {
+  const trips = tripList(state, now);
+  const freeMin = trips.reduce((a, t) => a + t.freeMin, 0);
+  const freeNoNightMin = trips.reduce((a, t) => a + t.freeNoNightMin, 0);
+  const transferredMin = transfersTotal(state);
+  return {
+    trips,
+    freeMin,
+    freeNoNightMin,
+    transferredMin,
+    balanceMin: freeNoNightMin - transferredMin,
+    balanceAllMin: freeMin - transferredMin,
+  };
+}
+
+/**
+ * Blick nach vorne für einen Zeitraum (Monat oder Jahr):
+ * Wie viel Soll hat der ganze Zeitraum, wie viel ist geschafft, wie viel fehlt noch?
+ * Einmal für den Zeitraum allein, einmal verrechnet mit den Überstunden davor und den Umbuchungen.
+ */
+export function outlook(state, from, to, now = null, today = todayISO()) {
+  const s = state.settings;
+  const start = from < s.trackingStart ? s.trackingStart : from;
+  let needMin = 0;
+  let doneMin = 0;
+  if (start <= to) {
+    for (const d of rangeDays(start, to)) {
+      const e = evalDay(state, d, now, today);
+      needMin += e.effSollMin;
+      if (d <= today) doneMin += e.workedMin;
+    }
+  }
+  const carryMin = balanceThrough(state, addDays(from, -1), now, today);
+  const transferMin = transfersTotal(state, start, to);
+  const alone = needMin - doneMin;
+  const withCarry = alone - carryMin - transferMin;
+  return {
+    from,
+    to,
+    needMin,
+    doneMin,
+    carryMin,
+    transferMin,
+    restAloneMin: Math.max(0, alone),
+    aheadAloneMin: Math.max(0, -alone),
+    restMin: Math.max(0, withCarry),
+    bufferMin: Math.max(0, -withCarry),
+  };
 }
 
 /** Saldo am Ende jedes Monats eines Jahres (nur Monate ab Erfassungsbeginn und bis heute). */

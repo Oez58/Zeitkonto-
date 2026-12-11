@@ -2,6 +2,8 @@
 
 import { h, toast, openSheet, signClass } from './dom.js';
 import * as store from '../data/store.js';
+import { transfersTotal } from '../core/calc.js';
+import { travelSummary, openTravel } from './travel.js';
 import { evalDay, evalRange, intervalMin, balanceThrough, missingDays, knownCustomers, dayRules } from '../core/calc.js';
 import { addDays, fmtHM, fmtHMS, fmtDateLong, fmtDateShort, mondayOf, nowHM, toMin, hmFromMin, fmtNum, MONTHS } from '../core/dates.js';
 import { ABSENCE } from '../core/model.js';
@@ -334,6 +336,8 @@ function tiles(ctx, e) {
   const s = state.settings;
   const yesterday = addDays(today, -1);
   const bal = balanceThrough(state, yesterday, now, today);
+  const todayTransfer = transfersTotal(state, today, today);
+  const tr = travelSummary(state, now);
   const baseMin = dayRules(s, today).baseMin || 480;
   const cap = (s.balanceCapHours || 0) * 60;
   const over = cap > 0 && bal > cap;
@@ -343,7 +347,7 @@ function tiles(ctx, e) {
   const balTile = statTile(
     'Saldo bis gestern',
     fmtHM(bal, true),
-    (Math.abs(bal) >= 1 ? '≈ ' + fmtNum(bal / baseMin, 1) + ' Tage' : 'ausgeglichen') + (e.counted ? ' · mit heute ' + fmtHM(bal + e.diffMin, true) : ''),
+    (Math.abs(bal) >= 1 ? '≈ ' + fmtNum(bal / baseMin, 1) + ' Tage' : 'ausgeglichen') + (e.counted || todayTransfer ? ' · mit heute ' + fmtHM(bal + e.diffMin + todayTransfer, true) : ''),
     signClass(bal) + (over ? ' over' : '')
   );
   const wrap = h(
@@ -353,6 +357,15 @@ function tiles(ctx, e) {
     statTile('Diese Woche', fmtHM(week.workedMin), 'Soll ' + fmtHM(week.effSollMin)),
     statTile(MONTHS[Number(today.slice(5, 7)) - 1], fmtHM(month.diffMin, true), 'Ist ' + fmtHM(month.workedMin) + ' bis heute', signClass(month.diffMin))
   );
+  // Reisekonto: inoffiziell, eigene Kachel. Tippen öffnet Reisen und Umbuchen.
+  const travelTile = h(
+    'button',
+    { type: 'button', class: 'tile tile-btn travel-tile' + (tr.balanceMin > 0 ? ' pos' : ''), onclick: () => openTravel(ctx) },
+    h('div', { class: 'tile-label' }, 'Reisekonto' + (tr.running ? ' · unterwegs' : '')),
+    h('div', { class: 'tile-value mono' }, fmtHM(tr.balanceMin)),
+    h('div', { class: 'tile-sub' }, tr.count ? 'ohne Nachtruhe · mit Nacht ' + fmtHM(tr.balanceAllMin) : 'Reise mit Übernachtung erfassen')
+  );
+  wrap.append(travelTile);
   const out = h('div', { class: 'stack' }, wrap);
   if (over) {
     out.append(h('div', { class: 'banner warn' }, h('div', null, h('strong', null, 'Über deiner Grenze von ' + s.balanceCapHours + ' Std.'), h('div', { class: 'small' }, 'Zeit für Freizeitausgleich. Plan ihn unter Urlaub ein.'))));

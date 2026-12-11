@@ -1,7 +1,7 @@
 // Service Worker: macht die App offline-fähig und erkennt Updates.
 // Bei jedem Update VERSION erhöhen (gleich wie in js/version.js). Neue Dateien in FILES eintragen.
 
-const VERSION = '1.0.6';
+const VERSION = '1.1.0';
 const CACHE = 'zeitkonto-' + VERSION;
 
 const FILES = [
@@ -38,6 +38,7 @@ const FILES = [
   './js/ui/more.js',
   './js/ui/setup.js',
   './js/ui/today.js',
+  './js/ui/travel.js',
   './js/ui/vacation.js',
   './js/ui/week.js',
 ];

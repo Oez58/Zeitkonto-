@@ -503,3 +503,16 @@ details.more[open] > summary { margin-bottom: 12px; }
 button.chip-status { border: 0; cursor: pointer; font-family: inherit; }
 .banner .stack.tight { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
 .banner .stack.tight .btn { white-space: nowrap; }
+
+/* 1.1.0: Reisekonto und Ausblick */
+.tile-btn { text-align: left; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--line); }
+.tiles.feature .travel-tile { grid-column: 1 / -1; }
+.list li.trip-item { display: flex; gap: 12px; align-items: center; }
+.list li { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.list li:last-child { border-bottom: 0; }
+.mono.right, .right { text-align: right; }
+.outlook-result { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; }
+.outlook-result.good .tile-value { color: var(--good); }
+.outlook dd.strong { font-weight: 700; }
+ul.list { list-style: none; margin: 0; padding: 0; }
+.tiles.two { grid-template-columns: 1fr 1fr; }

@@ -6,6 +6,7 @@ import { evalDay, isLocked, knownCustomers } from '../core/calc.js';
 import { fmtDateLong, fmtHM, nowPoint, todayISO, toMin, fmtEUR } from '../core/dates.js';
 import { ABSENCE, SPESEN_MODES, emptyDay, hasContent, uid } from '../core/model.js';
 import { timeline, warningsList } from './components.js';
+import { openTripEditor } from './travel.js';
 
 export function openDayEditor(date) {
   const state = store.get();
@@ -162,6 +163,7 @@ export function openDayEditor(date) {
               h('div', { class: 'field' }, h('label', { for: 'ed-spesen' }, 'Spesen'), h('select', { id: 'ed-spesen', onchange: (ev) => ((draft.spesen = ev.target.value), re()) }, Object.entries(SPESEN_MODES).map(([k, v]) => h('option', { value: k, selected: draft.spesen === k }, v))))
             )
           : null,
+        showTimes ? h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small ghost', onclick: () => openTripEditor(null, null, date) }, '+ Reise mit Übernachtung ab diesem Tag')) : null,
         h('div', { class: 'field' }, h('label', { for: 'ed-note' }, 'Notiz'), h('textarea', { id: 'ed-note', rows: 2, placeholder: 'z.B. Termin, Messe, Besonderheit', onchange: (ev) => (draft.note = ev.target.value) }, draft.note || ''))
       ),
       draft.blocks.length ? timeline(draft, date, nowPoint()) : null,

@@ -108,6 +108,39 @@ export function replaceState(next, reason = 'replace') {
   commit(reason);
 }
 
+// ---------- Reisen und Umbuchungen ----------
+
+/** Legt eine Reise an oder ändert sie. Gibt die gespeicherte Reise zurück. */
+export function saveTrip(trip) {
+  const id = trip.id || uid();
+  const next = { start: '', end: '', dest: '', note: '', ...trip, id, updatedAt: stamp() };
+  delete next.deleted;
+  state.trips = { ...(state.trips || {}), [id]: next };
+  commit('local');
+  return next;
+}
+
+export function deleteTrip(id) {
+  state.trips = { ...(state.trips || {}), [id]: { id, deleted: true, updatedAt: stamp() } };
+  commit('local');
+}
+
+/** Bucht Minuten vom Reisekonto auf das Überstundenkonto. */
+export function addTransfer({ date, min, note = '' }) {
+  if (isLocked(state.settings, date)) throw new LockedError('Dieser Monat ist abgeschlossen.');
+  const id = uid();
+  state.transfers = { ...(state.transfers || {}), [id]: { id, date, min: Math.round(min), note, updatedAt: stamp() } };
+  commit('local');
+  return id;
+}
+
+export function deleteTransfer(id) {
+  const t = state.transfers?.[id];
+  if (t && !t.deleted && isLocked(state.settings, t.date)) throw new LockedError('Dieser Monat ist abgeschlossen.');
+  state.transfers = { ...(state.transfers || {}), [id]: { id, deleted: true, updatedAt: stamp() } };
+  commit('local');
+}
+
 // ---------- Stempeluhr ----------
 
 export function openStamp() {

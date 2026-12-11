@@ -1,6 +1,6 @@
 // Baut die Excel-Auswertung aus dem Datenstand.
 
-import { evalRange, monthlyBalances, contractFor, vacationAccount, absencePeriods, balanceThrough } from '../core/calc.js';
+import { evalRange, monthlyBalances, contractFor, vacationAccount, absencePeriods, balanceThrough, transferList, transfersTotal, tripList, travelAccount } from '../core/calc.js';
 import { addDays, fmtHM, toMin, WD_SHORT, weekday, MONTHS, todayISO, nowPoint, fmtDate } from '../core/dates.js';
 import { ABSENCE, SPECIAL_MODES } from '../core/model.js';
 import { buildXlsx } from './xlsx.js';
@@ -37,9 +37,13 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
   const dayRows = [];
   const blockRows = [];
   let bal = balanceThrough(state, addDays(start, -1), now, today);
+  const moveByDate = new Map();
+  for (const t of transferList(state, start, to)) moveByDate.set(t.date, (moveByDate.get(t.date) || 0) + t.min);
   for (const e of range.days) {
-    const relevant = e.has || e.rules.holiday || e.missing || (e.rules.isWorkday && e.date <= today);
+    const moved = moveByDate.get(e.date) || 0;
+    const relevant = e.has || moved || e.rules.holiday || e.missing || (e.rules.isWorkday && e.date <= today);
     if (e.counted) bal += e.diffMin;
+    bal += moved;
     if (!relevant) continue;
     const [b, en] = e.day ? firstLast(e.day) : ['', ''];
     dayRows.push([
@@ -54,6 +58,7 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
       e.has || e.counted ? h(e.workedMin) : null,
       h(e.effSollMin),
       e.counted ? h(e.diffMin) : null,
+      moved ? h(moved) : null,
       e.date <= today ? h(bal) : null,
       e.vacationDays || null,
       e.km || null,
@@ -75,7 +80,7 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
   }
   dayRows.push({
     bold: true,
-    cells: ['Summe', '', '', '', '', '', '', null, h(range.workedMin), h(range.effSollToDateMin), h(range.diffMin), bal != null ? h(bal) : null, range.vacationDays || null, range.km || null, range.spesenEUR || null, '', ''],
+    cells: ['Summe', '', '', '', '', '', '', null, h(range.workedMin), h(range.effSollToDateMin), h(range.diffMin), h(transfersTotal(state, start, to)) || null, bal != null ? h(bal) : null, range.vacationDays || null, range.km || null, range.spesenEUR || null, '', ''],
   });
 
   // Monate
@@ -91,6 +96,7 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
         h(r.workedMin),
         h(r.effSollMin),
         h(r.diffMin),
+        h(transfersTotal(state, m.from, m.to)) || null,
         m.balance != null ? h(m.balance) : null,
         r.vacationDays || null,
         r.sickDays || null,
@@ -124,6 +130,32 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
     vacRows.push(['', '', '', null]);
   }
 
+  // Reisekonto (inoffiziell): Reisen im Zeitraum und alle Umbuchungen im Zeitraum
+  const tripRows = tripList(state, now, start, to).map((t) => [
+    t.trip.start.slice(0, 10),
+    t.trip.start.slice(11),
+    t.trip.end ? t.trip.end.slice(0, 10) : '',
+    t.trip.end ? t.trip.end.slice(11) : 'unterwegs',
+    t.trip.dest,
+    h(t.awayMin),
+    h(t.workMin),
+    h(t.freeMin),
+    h(t.freeNoNightMin),
+    t.trip.note,
+  ]);
+  if (tripRows.length) {
+    const sum = (k) => h(tripList(state, now, start, to).reduce((a, t) => a + t[k], 0));
+    tripRows.push({ bold: true, cells: ['Summe', '', '', '', '', sum('awayMin'), sum('workMin'), sum('freeMin'), sum('freeNoNightMin'), ''] });
+  }
+  const acc = travelAccount(state, now);
+  const moveRows = transferList(state, start, to)
+    .reverse()
+    .map((t) => [t.date, h(t.min), t.note]);
+  moveRows.push({ bold: true, cells: ['Summe im Zeitraum', h(transfersTotal(state, start, to)), ''] });
+  moveRows.push(['', null, '']);
+  moveRows.push(['Reisekonto heute, ohne Nachtruhe', h(acc.balanceMin), 'noch umbuchbar']);
+  moveRows.push(['Reisekonto heute, mit Nacht', h(acc.balanceAllMin), 'nur zur Info']);
+
   // Info
   const c = contractFor(s, to);
   const info = [
@@ -137,6 +169,8 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
     ['Silvester', SPECIAL_MODES[s.specialDays.silvester]],
     ['Feiertage', 'Baden-Württemberg'],
     ['Saldo-Angaben', 'Stunden als Dezimalzahl, z.B. 1,5 = 1:30'],
+    ['Reisekonto', 'Inoffiziell. Freie Zeit bei Reisen mit Übernachtung. Umbuchungen erhöhen den Saldo und stehen in der Spalte "davon aus Reisekonto".'],
+    ['Nachtruhe Reisekonto', s.nightRest.from + ' bis ' + s.nightRest.to],
     ['App-Version', APP_VERSION],
   ];
 
@@ -155,6 +189,7 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
         { header: 'Ist (Std.)', width: 10, type: 'num' },
         { header: 'Soll (Std.)', width: 10, type: 'num' },
         { header: 'Differenz (Std.)', width: 14, type: 'num' },
+        { header: 'davon aus Reisekonto (Std.)', width: 14, type: 'num' },
         { header: 'Saldo (Std.)', width: 11, type: 'num' },
         { header: 'Urlaub (Tage)', width: 12, type: 'num' },
         { header: 'km', width: 7, type: 'int' },
@@ -183,6 +218,7 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
         { header: 'Ist (Std.)', width: 10, type: 'num' },
         { header: 'Soll (Std.)', width: 10, type: 'num' },
         { header: 'Differenz (Std.)', width: 14, type: 'num' },
+        { header: 'davon aus Reisekonto (Std.)', width: 14, type: 'num' },
         { header: 'Saldo Monatsende', width: 16, type: 'num' },
         { header: 'Urlaub (Tage)', width: 12, type: 'num' },
         { header: 'Krank (Tage)', width: 12, type: 'num' },
@@ -195,6 +231,23 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
     },
     { name: 'Kunden', columns: [{ header: 'Kunde', width: 30 }, { header: 'Stunden', width: 10, type: 'num' }, { header: 'Tage', width: 8, type: 'int' }], rows: custRows },
     { name: 'Urlaub', columns: [{ header: 'Posten', width: 22 }, { header: 'Von', width: 11, type: 'date' }, { header: 'Bis', width: 11, type: 'date' }, { header: 'Tage', width: 8, type: 'num' }], rows: vacRows, filter: false },
+    {
+      name: 'Reisen',
+      columns: [
+        { header: 'Abfahrt', width: 11, type: 'date' },
+        { header: 'Uhrzeit', width: 8 },
+        { header: 'Ankunft', width: 11, type: 'date' },
+        { header: 'Uhrzeit', width: 10 },
+        { header: 'Ziel', width: 22 },
+        { header: 'Weg (Std.)', width: 10, type: 'num' },
+        { header: 'Gearbeitet (Std.)', width: 12, type: 'num' },
+        { header: 'Frei mit Nacht (Std.)', width: 14, type: 'num' },
+        { header: 'Frei ohne Nachtruhe (Std.)', width: 16, type: 'num' },
+        { header: 'Notiz', width: 30 },
+      ],
+      rows: tripRows,
+    },
+    { name: 'Umbuchungen', columns: [{ header: 'Datum', width: 30, type: 'date' }, { header: 'Stunden', width: 10, type: 'num' }, { header: 'Notiz', width: 40 }], rows: moveRows, filter: false },
     { name: 'Info', columns: [{ header: 'Feld', width: 32 }, { header: 'Wert', width: 40 }], rows: info, filter: false },
   ]);
 }

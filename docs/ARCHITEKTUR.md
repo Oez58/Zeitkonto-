@@ -25,11 +25,11 @@ sw.js                 Service Worker: Offline-Cache, Update-Erkennung.
 
 Datenfluss: Oberfläche ruft `store.updateDay()` auf. Der Store setzt `updatedAt`, speichert in IndexedDB und meldet die Änderung. `main.js` zeichnet neu und plant einen Sync in 4 Sekunden.
 
-## Datenmodell (SCHEMA_VERSION 2)
+## Datenmodell (SCHEMA_VERSION 3)
 
 ```js
 state = {
-  schemaVersion: 1,
+  schemaVersion: 3,
   settings: {
     updatedAt,                 // ms seit 1970, für das Zusammenführen
     setupDone,                 // erster Start abgeschlossen
@@ -44,6 +44,7 @@ state = {
     places: [...], awayPlaces: [...],  // Orte, und welche für Spesen als "unterwegs" gelten
     spesen: { rateShort: 14, rateFull: 28, kmRate: 0.30 },
     lockedMonths: ['2026-09'],
+    nightRest: { from: '23:00', to: '07:00' }, // Nachtruhe für das Reisekonto
   },
   days: {
     'JJJJ-MM-TT': {
@@ -57,6 +58,13 @@ state = {
     },
     // Gelöschter Tag: { date, deleted: true, updatedAt }  (Grabstein, nötig für den Sync)
   },
+  trips: {                     // Reisen mit Übernachtung (Reisekonto, inoffiziell)
+    '<id>': { id, updatedAt, start: 'JJJJ-MM-TTTHH:MM', end: 'JJJJ-MM-TTTHH:MM' | '', dest, note },
+  },                           // start = Abfahrt zuhause, end = Ankunft zuhause, leer = unterwegs
+  transfers: {                 // Umbuchungen vom Reisekonto aufs Überstundenkonto
+    '<id>': { id, updatedAt, date: 'JJJJ-MM-TT', min, note },
+  },
+  // Gelöschte Reise oder Umbuchung: { id, deleted: true, updatedAt }
 }
 ```
 
@@ -72,6 +80,9 @@ Ein Block mit `end < start` geht über Mitternacht.
 - **Saldo** = Startsaldo + Summe (Ist - effektives Soll) über alle Tage **mit Eintrag** ab `trackingStart` bis heute. Arbeitstage ohne Eintrag zählen nicht, sie werden als "fehlt" angezeigt.
 - **Prüfungen**: über 10 Std. Arbeit; über 6 Std. mindestens 30 Min. Pause, über 9 Std. 45 Min. (Pausen zählen ab 15 Min. am Stück, Lücken zwischen Blöcken zählen mit); Ruhezeit unter 11 Std. zum Vortag; offener Block vom Vortag.
 - **Spesen** "auto": Zeit vom ersten bis zum letzten Block an einem Ort aus `awayPlaces` über 8 Std. ergibt `rateShort`.
+- **Reisekonto** (`tripMinutes`, `travelAccount`): pro Reise eine Minuten-Maske von Abfahrt bis Ankunft. Gestempelte Blöcke im Zeitraum sind Arbeit (Reise nur bei `countTravel`), Pausen nicht. Frei mit Nacht = weg minus Arbeit. Frei ohne Nachtruhe = freie Minuten außerhalb `nightRest`. Höchstens 45 Tage pro Reise.
+- **Umbuchungen**: zählen im Saldo ab ihrem Datum (`balanceThrough`). Umbuchbar ist nur "ohne Nachtruhe" minus bereits umgebucht.
+- **Ausblick** (`outlook`): Soll des ganzen Zeitraums (effektives Soll aller Tage, auch künftiger, ab `trackingStart`), gearbeitet bis heute, Vortrag = Saldo am Vortag des Zeitraums, Umbuchungen im Zeitraum. Rest = max(0, Soll - gearbeitet - Vortrag - Umbuchungen), sonst Puffer.
 - **Urlaubskonto** = Anspruch (oder `baseOverride` für das Jahr) + zusätzliche Tage + Übertrag. Übertrag automatisch = Rest des Vorjahres (ab dem Jahr nach `trackingStart`).
 
 ## Sync (js/services/sync.js, onedrive.js, crypto.js)
@@ -81,7 +92,7 @@ Ein Block mit `end < start` geht über Mitternacht.
 - Datei: `/me/drive/special/approot:/zeitkonto-sync.json`. Download über `@microsoft.graph.downloadUrl`, Upload per PUT mit `If-Match` (eTag). Bei Konflikt (412) neu laden, zusammenführen, nochmal schreiben.
 - Inhalt der Datei: `{ app, kind: 'sync', format: 1, kdf: { PBKDF2, SHA-256, iterations, salt }, cipher: { AES-GCM, iv }, data }`.
 - Schlüssel: aus Passwort per PBKDF2 abgeleitet, als nicht exportierbarer CryptoKey in IndexedDB (`syncKey`). Das Passwort selbst wird nie gespeichert.
-- Zusammenführen (`core/merge.js`): pro Tag gewinnt der höhere `updatedAt`. Einstellungen als Ganzes ebenso.
+- Zusammenführen (`core/merge.js`): pro Tag gewinnt der höhere `updatedAt`. Einstellungen als Ganzes ebenso. Reisen und Umbuchungen pro Eintrag (`id`).
 
 ## Backup (js/services/backup.js)
 
@@ -98,7 +109,7 @@ Ein Block mit `end < start` geht über Mitternacht.
 4. In `tests/run.mjs` einen Test für die Migration ergänzen.
 5. Alte Backups müssen weiter einlesbar sein. Das garantiert `migrate()`.
 
-Aktuell: `SCHEMA_VERSION = 2`. Migration 1 nach 2 ergänzt den Ort "Büro LE" und benennt "HQ" in "HQ MUC" um, auch in alten Zeitblöcken.
+Aktuell: `SCHEMA_VERSION = 3`. Migration 1 nach 2 ergänzt den Ort "Büro LE" und benennt "HQ" in "HQ MUC" um, auch in alten Zeitblöcken. Migration 2 nach 3 legt `trips` und `transfers` an.
 
 ### Neue Datei
 

@@ -72,11 +72,25 @@ export function applyBackup(local, incoming, mode, now = Date.now()) {
       if (!hasContent(incoming.days[k])) out.days[k] = { date: k, deleted: true, updatedAt: now };
     }
     for (const [k, d] of Object.entries(incoming.days)) if (hasContent(d)) out.days[k] = { ...d, updatedAt: now };
+    for (const key of ['trips', 'transfers']) {
+      out[key] = out[key] || {};
+      const inc = incoming[key] || {};
+      for (const id of Object.keys(out[key])) if (!inc[id] || inc[id].deleted) out[key][id] = { id, deleted: true, updatedAt: now };
+      for (const [id, v] of Object.entries(inc)) if (!v.deleted) out[key][id] = { ...v, updatedAt: now };
+    }
     return out;
   }
   for (const [k, d] of Object.entries(incoming.days)) {
     if (!hasContent(d)) continue;
     if (!hasContent(out.days[k]) || mode === 'backupWins') out.days[k] = { ...d, updatedAt: now };
+  }
+  for (const key of ['trips', 'transfers']) {
+    out[key] = out[key] || {};
+    for (const [id, v] of Object.entries(incoming[key] || {})) {
+      if (v.deleted) continue;
+      const cur = out[key][id];
+      if (!cur || cur.deleted || mode === 'backupWins') out[key][id] = { ...v, updatedAt: now };
+    }
   }
   if (!local.settings.setupDone || mode === 'backupWins') out.settings = { ...incoming.settings, setupDone: true, updatedAt: now };
   return out;

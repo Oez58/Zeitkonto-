@@ -7,7 +7,7 @@
 
 import { isISODate, toMin } from './dates.js';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const DEFAULT_PLACES = ['Büro LE', 'Home Office', 'Kunde', 'Reise', 'Messe', 'HQ MUC'];
 export const TRAVEL_PLACE = 'Reise';
@@ -60,11 +60,12 @@ export function defaultSettings(today) {
     awayPlaces: ['Kunde', 'Reise', 'Messe', 'HQ MUC'],
     spesen: { rateShort: 14, rateFull: 28, kmRate: 0.3 },
     lockedMonths: [],
+    nightRest: { from: '23:00', to: '07:00' }, // Nachtruhe für das Reisekonto (Wert "ohne Nachtruhe")
   };
 }
 
 export function emptyState(today) {
-  return { schemaVersion: SCHEMA_VERSION, settings: defaultSettings(today), days: {} };
+  return { schemaVersion: SCHEMA_VERSION, settings: defaultSettings(today), days: {}, trips: {}, transfers: {} };
 }
 
 export function emptyDay(date) {
@@ -114,7 +115,54 @@ const MIGRATIONS = {
     s.schemaVersion = 2;
     return s;
   },
+  // 2 -> 3: Reisen mit Übernachtung (trips) und Umbuchungen vom Reisekonto (transfers).
+  2: (s) => {
+    s.trips = s.trips && typeof s.trips === 'object' ? s.trips : {};
+    s.transfers = s.transfers && typeof s.transfers === 'object' ? s.transfers : {};
+    s.schemaVersion = 3;
+    return s;
+  },
 };
+
+const DT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+export function isDateTime(v) {
+  return typeof v === 'string' && DT_RE.test(v) && isISODate(v.slice(0, 10)) && toMin(v.slice(11)) != null;
+}
+
+/** Reise mit Übernachtung. start/end = "JJJJ-MM-TTTHH:MM" (Abfahrt und Ankunft zuhause). end leer = noch unterwegs. */
+export function normalizeTrip(id, t) {
+  if (t.deleted) return { id, deleted: true, updatedAt: num(t.updatedAt) };
+  return {
+    id,
+    updatedAt: num(t.updatedAt),
+    start: isDateTime(t.start) ? t.start : '',
+    end: isDateTime(t.end) ? t.end : '',
+    dest: String(t.dest || ''),
+    note: String(t.note || ''),
+  };
+}
+
+/** Umbuchung vom Reisekonto auf das Überstundenkonto. min = Minuten, immer positiv. */
+export function normalizeTransfer(id, t) {
+  if (t.deleted) return { id, deleted: true, updatedAt: num(t.updatedAt) };
+  return {
+    id,
+    updatedAt: num(t.updatedAt),
+    date: isISODate(t.date) ? t.date : '',
+    min: Math.max(0, Math.round(num(t.min))),
+    note: String(t.note || ''),
+  };
+}
+
+function normCollection(obj, fn, valid) {
+  const out = {};
+  for (const [id, v] of Object.entries(obj && typeof obj === 'object' ? obj : {})) {
+    if (!v || typeof v !== 'object') continue;
+    const n = fn(id, v);
+    if (n.deleted || valid(n)) out[id] = n;
+  }
+  return out;
+}
 
 export class NewerVersionError extends Error {}
 
@@ -186,6 +234,9 @@ export function normalize(s, today) {
   st.places = Array.isArray(st.places) && st.places.length ? st.places : def.places;
   st.awayPlaces = Array.isArray(st.awayPlaces) ? st.awayPlaces : def.awayPlaces;
   st.lockedMonths = Array.isArray(st.lockedMonths) ? st.lockedMonths : [];
+  st.nightRest = { ...def.nightRest, ...(st.nightRest || {}) };
+  if (toMin(st.nightRest.from) == null) st.nightRest.from = def.nightRest.from;
+  if (toMin(st.nightRest.to) == null) st.nightRest.to = def.nightRest.to;
   if (!isISODate(st.trackingStart)) st.trackingStart = def.trackingStart;
   st.contracts = (Array.isArray(st.contracts) && st.contracts.length ? st.contracts : def.contracts)
     .filter((c) => isISODate(c.from))
@@ -203,5 +254,7 @@ export function normalize(s, today) {
     if (!isISODate(date) || !d || typeof d !== 'object') continue;
     days[date] = normalizeDay(date, d);
   }
-  return { schemaVersion: SCHEMA_VERSION, settings: st, days };
+  const trips = normCollection(s.trips, normalizeTrip, (t) => !!t.start);
+  const transfers = normCollection(s.transfers, normalizeTransfer, (t) => !!t.date && t.min > 0);
+  return { schemaVersion: SCHEMA_VERSION, settings: st, days, trips, transfers };
 }

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { easterSunday, holidays } from '../js/core/holidays.js';
 import { emptyState, emptyDay, migrate, uid } from '../js/core/model.js';
-import { dayRules, evalDay, evalRange, balanceThrough, vacationAccount, planAbsence, absencePeriods, findOpenBlock, intervalMin } from '../js/core/calc.js';
+import { dayRules, evalDay, evalRange, balanceThrough, vacationAccount, planAbsence, absencePeriods, findOpenBlock, intervalMin, tripMinutes, travelAccount, outlook } from '../js/core/calc.js';
 import { mergeStates, fingerprint } from '../js/core/merge.js';
 import { buildBackup, parseBackup, applyBackup, conflictDates } from '../js/services/backup.js';
 import { deriveKey, encryptJSON, decryptJSON, newSalt, WrongPasswordError } from '../js/services/crypto.js';
@@ -245,7 +245,7 @@ await t('Migration 1 -> 2: Büro LE ergänzt, HQ heißt HQ MUC', () => {
     settings: { trackingStart: '2026-10-01', places: ['Home Office', 'Kunde', 'Reise', 'Messe', 'HQ'], awayPlaces: ['Kunde', 'Reise', 'Messe', 'HQ'] },
     days: { '2026-10-27': { blocks: [{ start: '08:00', end: '09:00', place: 'HQ' }] } },
   });
-  eq(m.schemaVersion, 2);
+  eq(m.schemaVersion, 3);
   eq(m.settings.places.join('|'), 'Büro LE|Home Office|Kunde|Reise|Messe|HQ MUC');
   eq(m.settings.awayPlaces.includes('HQ MUC'), true);
   eq(m.settings.awayPlaces.includes('Büro LE'), false);
@@ -260,6 +260,113 @@ await t('Stempeluhr startet bei 0 (Sekunde des Einstempelns zählt)', () => {
   const m = migrate({ schemaVersion: 2, settings: {}, days: { '2026-11-02': { blocks: [{ start: '10:00', startSec: 45, end: null }, { start: '08:00', startSec: 5, end: '09:00' }] } } });
   eq(m.days['2026-11-02'].blocks[0].startSec, 45);
   eq(m.days['2026-11-02'].blocks[1].startSec, undefined);
+});
+
+function tripState() {
+  const s = base();
+  day(s, '2026-12-08', { blocks: [blk('07:00', '17:00', 'Reise')], pauses: [{ id: 'p', start: '12:00', end: '12:30' }] });
+  day(s, '2026-12-09', { blocks: [blk('08:30', '17:00', 'Kunde')] });
+  s.trips = { t1: { id: 't1', updatedAt: 1, start: '2026-12-08T07:00', end: '2026-12-09T17:00', dest: 'Köln', note: '' } };
+  return migrate(s);
+}
+
+await t('Reisekonto: Übernachtung mit und ohne Nachtruhe', () => {
+  const s = tripState();
+  const m = tripMinutes(s, s.trips.t1);
+  eq(m.awayMin, 34 * 60, 'weg');
+  eq(m.workMin, 18 * 60, 'gearbeitet');
+  eq(m.freeMin, 16 * 60, 'frei mit Nacht');
+  eq(m.freeNoNightMin, 8 * 60, 'frei ohne Nachtruhe 23-7');
+  s.settings.nightRest = { from: '22:00', to: '06:00' };
+  eq(tripMinutes(s, s.trips.t1).freeNoNightMin, 8 * 60, 'gleiche Länge, anderes Fenster');
+  s.settings.nightRest = { from: '00:00', to: '06:00' };
+  eq(tripMinutes(s, s.trips.t1).freeNoNightMin, 10 * 60, 'kürzere Nacht');
+});
+
+await t('Reisekonto: Reise zählt nicht als Arbeit, wenn so eingestellt', () => {
+  const s = tripState();
+  s.settings.countTravel = false;
+  const m = tripMinutes(s, s.trips.t1);
+  eq(m.workMin, 8.5 * 60, 'nur Kunde');
+  eq(m.freeMin, 25.5 * 60);
+});
+
+await t('Reisekonto: laufende Reise und Umbuchung', () => {
+  const s = tripState();
+  s.trips.t2 = { id: 't2', updatedAt: 1, start: '2026-12-10T08:00', end: '', dest: '', note: '' };
+  const m = tripMinutes(s, s.trips.t2, { date: '2026-12-10', min: 10 * 60 });
+  eq(m.open, true);
+  eq(m.awayMin, 120);
+  eq(tripMinutes(s, s.trips.t2).valid, false, 'ohne now keine Zahl');
+  s.trips.t2 = { id: 't2', deleted: true, updatedAt: 2 };
+  s.transfers = { u1: { id: 'u1', updatedAt: 1, date: '2026-12-10', min: 180, note: 'Test' } };
+  const acc = travelAccount(s);
+  eq(acc.balanceMin, 5 * 60, '8 Std. minus 3 umgebucht');
+  eq(acc.balanceAllMin, 13 * 60);
+});
+
+await t('Umbuchung erhöht den Saldo ab ihrem Datum', () => {
+  const s = tripState();
+  const before9 = balanceThrough(s, '2026-12-09', null, '2026-12-31');
+  const before31 = balanceThrough(s, '2026-12-31', null, '2026-12-31');
+  s.transfers = { u1: { id: 'u1', updatedAt: 1, date: '2026-12-10', min: 240, note: '' } };
+  eq(balanceThrough(s, '2026-12-09', null, '2026-12-31'), before9, 'vor dem Datum unverändert');
+  eq(balanceThrough(s, '2026-12-31', null, '2026-12-31') - before31, 240, 'ab dem Datum dabei');
+});
+
+await t('Ausblick: Monat allein und mit Überstunden', () => {
+  const s = base();
+  s.settings.trackingStart = '2026-11-01';
+  s.settings.contracts[0].from = '2026-11-01';
+  s.settings.startBalanceMin = 600; // 10 Std. mitgebracht
+  day(s, '2026-12-01', { blocks: [blk('08:00', '18:00')] }); // 10 Std., Soll 8
+  s.transfers = { u1: { id: 'u1', updatedAt: 1, date: '2026-12-02', min: 120, note: '' } };
+  const m = migrate(s);
+  const o = outlook(m, '2026-12-01', '2026-12-31', null, '2026-12-02');
+  eq(o.needMin, 168 * 60, 'Dezember BW mit halbem Heiligabend und Silvester');
+  eq(o.doneMin, 600);
+  eq(o.restAloneMin, 158 * 60);
+  eq(o.carryMin, 600);
+  eq(o.transferMin, 120);
+  eq(o.restMin, (158 - 10 - 2) * 60);
+  eq(o.bufferMin, 0);
+  m.settings.startBalanceMin = 200 * 60;
+  const o2 = outlook(m, '2026-12-01', '2026-12-31', null, '2026-12-02');
+  eq(o2.restMin, 0, 'Ziel erreicht');
+  eq(o2.bufferMin, (200 + 2 - 158) * 60, 'Puffer');
+});
+
+await t('Reisen und Umbuchungen: Zusammenführen und Backup', () => {
+  const a = tripState();
+  const b = JSON.parse(JSON.stringify(a));
+  b.trips.t1 = { ...b.trips.t1, dest: 'Hamburg', updatedAt: 5 };
+  b.transfers = { u1: { id: 'u1', updatedAt: 3, date: '2026-12-10', min: 60, note: '' } };
+  a.trips.t9 = { id: 't9', updatedAt: 4, start: '2026-11-03T06:00', end: '2026-11-04T20:00', dest: 'Berlin', note: '' };
+  const m = migrate(mergeStates(a, b));
+  eq(m.trips.t1.dest, 'Hamburg');
+  eq(!!m.trips.t9, true);
+  eq(m.transfers.u1.min, 60);
+  const del = JSON.parse(JSON.stringify(m));
+  del.transfers.u1 = { id: 'u1', deleted: true, updatedAt: 9 };
+  eq(migrate(mergeStates(m, del)).transfers.u1.deleted, true, 'Löschung gewinnt');
+  eq(fingerprint(m) === fingerprint(del), false, 'Fingerabdruck sieht Umbuchungen');
+  const p = parseBackup(JSON.stringify(buildBackup(m)));
+  eq(p.state.trips.t1.dest, 'Hamburg');
+  const fresh = migrate(emptyState('2026-12-01'));
+  const applied = migrate(applyBackup(fresh, p.state, 'keepLocal', 99));
+  eq(applied.transfers.u1.min, 60);
+  const replaced = migrate(applyBackup(applied, { ...p.state, trips: {}, transfers: {} }, 'replace', 100));
+  eq(replaced.trips.t1.deleted, true, 'replace löscht');
+});
+
+await t('Excel enthält Reisen und Umbuchungen', () => {
+  const s = tripState();
+  s.transfers = { u1: { id: 'u1', updatedAt: 1, date: '2026-12-10', min: 120, note: 'Ausgleich' } };
+  const bytes = buildReport(s, '2026-12-01', '2026-12-31', 'Dezember 2026');
+  const txt = Buffer.from(bytes).toString('latin1');
+  eq(txt.includes('xl/worksheets/sheet7.xml') && txt.includes('Umbuchungen'), true, 'Blätter vorhanden');
+  mkdirSync(join(here, 'out'), { recursive: true });
+  writeFileSync(join(here, 'out', 'reise.xlsx'), bytes);
 });
 
 await t('Backup hin und zurück', () => {

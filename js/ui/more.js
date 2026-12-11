@@ -505,6 +505,8 @@ function settingsCard(ctx) {
   const rateShort = h('input', { type: 'number', class: 'mono', min: 0, step: 0.5, value: d.spesen.rateShort });
   const rateFull = h('input', { type: 'number', class: 'mono', min: 0, step: 0.5, value: d.spesen.rateFull });
   const kmRate = h('input', { type: 'number', class: 'mono', min: 0, step: 0.01, value: d.spesen.kmRate });
+  const nightFrom = h('input', { type: 'time', class: 'mono', value: d.nightRest.from });
+  const nightTo = h('input', { type: 'time', class: 'mono', value: d.nightRest.to });
 
   // Soll-Historie
   const contractRows = h('div', { class: 'stack tight' });
@@ -576,6 +578,7 @@ function settingsCard(ctx) {
       if (st.contracts[0].from > st.trackingStart) st.contracts[0].from = st.trackingStart;
       st.places = d.places.length ? d.places : st.places;
       st.awayPlaces = d.awayPlaces;
+      st.nightRest = { from: nightFrom.value || '23:00', to: nightTo.value || '07:00' };
     });
     toast('Einstellungen gespeichert');
   };
@@ -616,6 +619,12 @@ function settingsCard(ctx) {
         h('div', { class: 'grid2' }, field('Über 8 Std. oder An-/Abreise (€)', rateShort), field('Voller Tag 24 Std. (€)', rateFull)),
         h('div', { class: 'grid2' }, field('Kilometerpauschale (€/km)', kmRate), h('div')),
         h('p', { class: 'hint' }, 'Standard: Pauschalen Inland 2026 (14 € und 28 €), 0,30 €/km. Nur ein Hinweis für die Reisekosten, keine Steuerberatung.')
+      )
+    ),
+    h('details', { class: 'more' }, h('summary', null, 'Reisekonto'),
+      h('div', { class: 'stack' },
+        h('div', { class: 'grid2' }, field('Nachtruhe von', nightFrom), field('bis', nightTo)),
+        h('p', { class: 'hint' }, 'Diese Stunden zählen beim Wert "ohne Nachtruhe" nicht mit. Nur dieser Wert lässt sich aufs Überstundenkonto umbuchen. Der Wert "mit Nacht" wird immer zusätzlich angezeigt.')
       )
     ),
     err,

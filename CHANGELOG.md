@@ -1,5 +1,20 @@
 # Änderungen
 
+## 1.1.0 (11.12.2026)
+
+Reisekonto und Ausblick.
+
+- **Reisekonto (inoffiziell):** Reisen mit Übernachtung erfassen, von der Abfahrt zuhause bis zur Ankunft zuhause. Die App rechnet die Zeit weg von zuhause minus die gestempelte Arbeitszeit.
+- Zwei Werte pro Reise: "mit Nacht" (alles) und "ohne Nachtruhe" (Nachtruhe einstellbar, Standard 23 bis 7 Uhr)
+- **Umbuchen:** Stunden "ohne Nachtruhe" lassen sich aufs Überstundenkonto umbuchen. Nie mehr als verfügbar. Jede Umbuchung steht mit Datum und Notiz in einer Liste und lässt sich wieder löschen.
+- Kachel "Reisekonto" auf **Heute**. Tippen öffnet Reisen, Umbuchungen und Stand.
+- In **Tag bearbeiten**: Knopf "Reise mit Übernachtung ab diesem Tag"
+- **Ausblick in Monat und Jahr:** Soll für den ganzen Zeitraum, schon gearbeitet, noch zu arbeiten. Einmal nur für den Zeitraum, einmal verrechnet mit Überstunden und Umbuchungen. Bei genug Überstunden "Ziel erreicht" mit Puffer.
+- Monatsansicht zeigt die Reisen und Umbuchungen des Monats
+- **Excel:** neue Blätter "Reisen" und "Umbuchungen", neue Spalte "davon aus Reisekonto" in "Tage" und "Monate"
+- Saldo enthält Umbuchungen ab ihrem Datum
+- Datenformat Version 3 (alte Backups werden beim Einlesen automatisch angehoben)
+
 ## 1.0.6 (06.11.2026)
 
 - Hinweis auf "Heute", wenn Android den Speicher nicht dauerhaft schützt, mit Knopf "Schutz anfordern"

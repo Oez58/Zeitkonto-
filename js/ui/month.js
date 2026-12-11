@@ -3,7 +3,8 @@
 import { h, s, signClass, toast, confirmSheet, seg, openSheet } from './dom.js';
 import { createBackup } from './more.js';
 import * as store from '../data/store.js';
-import { evalRange, balanceThrough, monthlyBalances, isLocked, vacationAccount } from '../core/calc.js';
+import { evalRange, balanceThrough, monthlyBalances, isLocked, vacationAccount, outlook, tripList, transfersTotal } from '../core/calc.js';
+import { openTravel } from './travel.js';
 import { holidays } from '../core/holidays.js';
 import { MONTHS, WD_SHORT, monthStart, monthEnd, parseISO, fmtHM, fmtEUR, fmtDateShort, fmtNum, todayISO, pad } from '../core/dates.js';
 import { kindInfo, statTile, daysText } from './components.js';
@@ -116,6 +117,8 @@ function monthView(ctx) {
       statTile('Differenz', fmtHM(r.diffMin, true), from > today ? 'Monat liegt in der Zukunft' : to < today ? 'ganzer Monat' : 'bis heute', signClass(r.diffMin)),
       statTile('Saldo Monatsende', endBal == null ? '–' : fmtHM(endBal, true), endBal == null ? '' : to < today ? 'am ' + pad(parseISO(to).getDate()) + '.' : 'Stand heute', endBal == null ? '' : signClass(endBal))
     ),
+    to >= state.settings.trackingStart ? outlookCard(ctx, outlook(state, from, to, now, today), { title: 'Monat', whole: 'im ganzen Monat', alone: 'nur dieser Monat' }, 'Überstunden aus Vormonaten') : null,
+    travelMonthCard(ctx, from, to),
     h(
       'section',
       { class: 'card' },
@@ -266,6 +269,7 @@ function yearView(ctx) {
     { class: 'stack' },
     h('section', { class: 'card' }, nav, balanceChart(months, state), h('p', { class: 'muted small' }, 'Saldo jeweils zum Monatsende. Tippe auf einen Monat für Details.')),
     h('section', { class: 'card' }, table),
+    year + '-12-31' >= state.settings.trackingStart ? outlookCard(ctx, outlook(state, year + '-01-01', year + '-12-31', now, today), { title: 'Jahr', whole: 'im ganzen Jahr', alone: 'nur dieses Jahr' }, 'Überstunden aus dem Vorjahr') : null,
     h(
       'section',
       { class: 'tiles' },
@@ -278,6 +282,56 @@ function yearView(ctx) {
       const res = await saveFile(bytes, `Zeitkonto_${year}.xlsx`, XLSX_MIME, 'Excel-Datei');
       if (res !== 'cancelled') toast('Jahresbericht erstellt');
     } }, 'Jahresbericht als Excel'))
+  );
+}
+
+/** Blick nach vorne: Soll des ganzen Zeitraums, geschafft, noch offen. Einmal allein, einmal verrechnet. */
+function outlookCard(ctx, o, label, carryLabel) {
+  const row = (k, v, cls = '') => [h('dt', null, k), h('dd', { class: 'mono ' + cls }, v)];
+  const done = o.restMin === 0;
+  return h(
+    'section',
+    { class: 'card stack outlook' },
+    h('h3', null, 'Ausblick ' + label.title),
+    h(
+      'dl',
+      { class: 'facts' },
+      ...row('Soll ' + label.whole, fmtHM(o.needMin)),
+      ...row('Schon gearbeitet', fmtHM(o.doneMin)),
+      ...row(h('strong', null, 'Noch zu arbeiten, ' + label.alone), o.restAloneMin ? fmtHM(o.restAloneMin) : '0:00', 'strong'),
+      ...row(carryLabel, fmtHM(o.carryMin, true), signClass(o.carryMin)),
+      ...row('Aus Reisekonto umgebucht', fmtHM(o.transferMin, true), o.transferMin ? 'pos' : '')
+    ),
+    h(
+      'div',
+      { class: 'outlook-result ' + (done ? 'good' : '') },
+      h('div', { class: 'tile-label' }, 'Noch zu arbeiten, mit Überstunden'),
+      h('div', { class: 'tile-value mono' }, fmtHM(o.restMin)),
+      h('div', { class: 'tile-sub' }, done ? 'Ziel erreicht · Puffer ' + fmtHM(o.bufferMin, true) : 'Soll minus gearbeitet minus Überstunden minus Umbuchungen')
+    )
+  );
+}
+
+/** Reisen dieses Monats, nur wenn es welche gibt. */
+function travelMonthCard(ctx, from, to) {
+  const state = ctx.state;
+  const trips = tripList(state, ctx.now, from, to);
+  const moved = transfersTotal(state, from, to);
+  if (!trips.length && !moved) return null;
+  const free = trips.reduce((a, t) => a + t.freeNoNightMin, 0);
+  const all = trips.reduce((a, t) => a + t.freeMin, 0);
+  return h(
+    'section',
+    { class: 'card stack' },
+    h('div', { class: 'card-head' }, h('h3', null, 'Reisekonto in diesem Monat'), h('button', { class: 'btn small ghost', type: 'button', onclick: () => openTravel(ctx) }, 'Öffnen')),
+    h(
+      'dl',
+      { class: 'facts' },
+      h('dt', null, 'Reisen mit Übernachtung'), h('dd', { class: 'mono' }, String(trips.length)),
+      h('dt', null, 'Frei unterwegs, ohne Nachtruhe'), h('dd', { class: 'mono' }, '+' + fmtHM(free)),
+      h('dt', null, 'Frei unterwegs, mit Nacht'), h('dd', { class: 'mono' }, fmtHM(all)),
+      h('dt', null, 'Umgebucht in diesem Monat'), h('dd', { class: 'mono' }, fmtHM(moved))
+    )
   );
 }
 
