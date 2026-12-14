@@ -151,6 +151,20 @@ Wichtig am iPhone: Die Home-Bildschirm-App hat ihren eigenen Speicher. Daten aus
 
 ---
 
+## Spesen und gestellte Mahlzeiten
+
+Die App schlägt die Verpflegungspauschale vor. Automatisch gilt: über 8 Stunden unterwegs gibt 14 €. Bei Reisen mit Übernachtung stellst du den Tag in **Tag bearbeiten** bei **Spesen** um: "An- oder Abreisetag" (14 €) oder "Voller Reisetag" (28 €).
+
+Bekommst du eine Mahlzeit gestellt, setzt du darunter den Haken bei **Frühstück**, **Mittagessen** oder **Abendessen**. Die App kürzt dann wie die Reisekostenabrechnung:
+
+- Frühstück: minus 5,60 €
+- Mittagessen: minus 11,20 €
+- Abendessen: minus 11,20 €
+
+Gerechnet wird immer von der vollen Tagespauschale (28 €). Darum bleiben vom 14-€-Tag mit Abendessen nur 2,80 €. Weniger als 0 € geht nicht. Ein gebuchtes Hotelfrühstück zählt auch, wenn du es nicht isst.
+
+---
+
 ## Reisen mit Übernachtung und Reisekonto
 
 Das Reisekonto ist inoffiziell und nur für dich. Es sammelt die Zeit, die du bei Reisen mit Übernachtung weg von zuhause bist, ohne zu arbeiten. Zum Beispiel für Gespräche über Freizeitausgleich.
@@ -188,7 +202,7 @@ In **Monat** und im **Jahr** steht der Ausblick:
 Die App liegt im Repository `Oez58/Zeitkonto-` und läuft unter <https://oez58.github.io/Zeitkonto-/>.
 
 1. Geänderte Dateien auf GitHub hochladen (**Add file, Upload files**). Gleichnamige Dateien werden ersetzt. Oder Claude lädt sie direkt hoch.
-2. In `sw.js` und `js/version.js` die Versionsnummer gleich erhöhen, z.B. von `1.1.0` auf `1.1.1`.
+2. In `sw.js` und `js/version.js` die Versionsnummer gleich erhöhen, z.B. von `1.2.0` auf `1.2.1`.
 3. In `CHANGELOG.md` einen Abschnitt für die neue Version ergänzen.
 4. Ein bis zwei Minuten warten.
 5. App schließen und neu öffnen. Es erscheint **Neue Version verfügbar**. Auf **Jetzt aktualisieren** tippen.

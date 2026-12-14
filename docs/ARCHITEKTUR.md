@@ -25,11 +25,11 @@ sw.js                 Service Worker: Offline-Cache, Update-Erkennung.
 
 Datenfluss: Oberfläche ruft `store.updateDay()` auf. Der Store setzt `updatedAt`, speichert in IndexedDB und meldet die Änderung. `main.js` zeichnet neu und plant einen Sync in 4 Sekunden.
 
-## Datenmodell (SCHEMA_VERSION 3)
+## Datenmodell (SCHEMA_VERSION 4)
 
 ```js
 state = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   settings: {
     updatedAt,                 // ms seit 1970, für das Zusammenführen
     setupDone,                 // erster Start abgeschlossen
@@ -55,6 +55,7 @@ state = {
       pauseExtraMin,           // Pause ohne Uhrzeit
       absence: null | { kind: 'urlaub'|'krank'|'ausgleich'|'firmenfrei', portion: 1|0.5 },
       km, spesen: 'auto'|'none'|'short'|'full', note,
+      meals: { b, l, d },      // gestellte Mahlzeiten (Frühstück, Mittag, Abend), Standard false
     },
     // Gelöschter Tag: { date, deleted: true, updatedAt }  (Grabstein, nötig für den Sync)
   },
@@ -80,6 +81,7 @@ Ein Block mit `end < start` geht über Mitternacht.
 - **Saldo** = Startsaldo + Summe (Ist - effektives Soll) über alle Tage **mit Eintrag** ab `trackingStart` bis heute. Arbeitstage ohne Eintrag zählen nicht, sie werden als "fehlt" angezeigt.
 - **Prüfungen**: über 10 Std. Arbeit; über 6 Std. mindestens 30 Min. Pause, über 9 Std. 45 Min. (Pausen zählen ab 15 Min. am Stück, Lücken zwischen Blöcken zählen mit); Ruhezeit unter 11 Std. zum Vortag; offener Block vom Vortag.
 - **Spesen** "auto": Zeit vom ersten bis zum letzten Block an einem Ort aus `awayPlaces` über 8 Std. ergibt `rateShort`.
+- **Mahlzeitenkürzung**: je gestellter Mahlzeit `MEALS[k].share x rateFull` (Frühstück 0,2, Mittag und Abend je 0,4), höchstens bis 0. `spesenGrossEUR` = Pauschale, `mealCutEUR` = Kürzung, `spesenEUR` = Ergebnis.
 - **Reisekonto** (`tripMinutes`, `travelAccount`): pro Reise eine Minuten-Maske von Abfahrt bis Ankunft. Gestempelte Blöcke im Zeitraum sind Arbeit (Reise nur bei `countTravel`), Pausen nicht. Frei mit Nacht = weg minus Arbeit. Frei ohne Nachtruhe = freie Minuten außerhalb `nightRest`. Höchstens 45 Tage pro Reise.
 - **Umbuchungen**: zählen im Saldo ab ihrem Datum (`balanceThrough`). Umbuchbar ist nur "ohne Nachtruhe" minus bereits umgebucht.
 - **Ausblick** (`outlook`): Soll des ganzen Zeitraums (effektives Soll aller Tage, auch künftiger, ab `trackingStart`), gearbeitet bis heute, Vortrag = Saldo am Vortag des Zeitraums, Umbuchungen im Zeitraum. Rest = max(0, Soll - gearbeitet - Vortrag - Umbuchungen), sonst Puffer.
@@ -109,7 +111,7 @@ Ein Block mit `end < start` geht über Mitternacht.
 4. In `tests/run.mjs` einen Test für die Migration ergänzen.
 5. Alte Backups müssen weiter einlesbar sein. Das garantiert `migrate()`.
 
-Aktuell: `SCHEMA_VERSION = 3`. Migration 1 nach 2 ergänzt den Ort "Büro LE" und benennt "HQ" in "HQ MUC" um, auch in alten Zeitblöcken. Migration 2 nach 3 legt `trips` und `transfers` an.
+Aktuell: `SCHEMA_VERSION = 3`. Migration 1 nach 2 ergänzt den Ort "Büro LE" und benennt "HQ" in "HQ MUC" um, auch in alten Zeitblöcken. Migration 2 nach 3 legt `trips` und `transfers` an. Migration 3 nach 4 setzt `meals` an jedem Tag auf "nichts gestellt".
 
 ### Neue Datei
 

@@ -3,7 +3,7 @@
 Persönliche Arbeitszeiterfassung als Web-App für Handy und Laptop.
 Gebaut für Vertrauensarbeitszeit im Home Office mit vielen Terminen unterwegs.
 
-**Aktuelle Version: 1.1.0.** Alle Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
+**Aktuelle Version: 1.2.0.** Alle Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
 
 App öffnen: <https://oez58.github.io/Zeitkonto-/>
 
@@ -23,7 +23,7 @@ App öffnen: <https://oez58.github.io/Zeitkonto-/>
 - **Urlaubskonto:** Anspruch, zusätzliche Tage, Übertrag, genommen, geplant, Rest.
 - **Abwesenheiten:** Urlaub, Krank, Freizeitausgleich, Firmenfrei. Ganzer oder halber Tag.
 - **Gesetzliche Prüfung:** über 10 Stunden, Pausenpflicht, 11 Stunden Ruhezeit.
-- **Spesen-Hinweis:** über 8 Stunden unterwegs. Kilometer mit Pauschale.
+- **Spesen-Hinweis:** über 8 Stunden unterwegs, An- und Abreisetag, voller Tag. Gestellte Mahlzeiten (Frühstück, Mittag, Abend) kürzen die Pauschale. Kilometer mit Pauschale.
 - **Kunden-Auswertung:** Zeit pro Kunde je Monat, Jahr oder gesamt.
 - **Soll-Historie:** neue Wochenstunden ab Stichtag, alte Monate bleiben korrekt.
 - **Monatsabschluss:** Monat sperren und als Bericht sichern.

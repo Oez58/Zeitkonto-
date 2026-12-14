@@ -4,7 +4,7 @@ import { h, openSheet, toast, confirmSheet, seg, signClass } from './dom.js';
 import * as store from '../data/store.js';
 import { evalDay, isLocked, knownCustomers } from '../core/calc.js';
 import { fmtDateLong, fmtHM, nowPoint, todayISO, toMin, fmtEUR } from '../core/dates.js';
-import { ABSENCE, SPESEN_MODES, emptyDay, hasContent, uid } from '../core/model.js';
+import { ABSENCE, SPESEN_MODES, emptyDay, hasContent, uid, MEALS } from '../core/model.js';
 import { timeline, warningsList } from './components.js';
 import { openTripEditor } from './travel.js';
 
@@ -160,7 +160,8 @@ export function openDayEditor(date) {
                 h('div', { class: 'field' }, h('label', { for: 'ed-pause' }, 'Pause ohne Uhrzeit (Min.)'), h('input', { id: 'ed-pause', type: 'number', min: 0, step: 5, inputmode: 'numeric', class: 'mono', value: draft.pauseExtraMin || '', placeholder: '0', onchange: (ev) => ((draft.pauseExtraMin = Math.max(0, Number(ev.target.value) || 0)), re()) })),
                 h('div', { class: 'field' }, h('label', { for: 'ed-km' }, 'Kilometer'), h('input', { id: 'ed-km', type: 'number', min: 0, step: 1, inputmode: 'numeric', class: 'mono', value: draft.km || '', placeholder: '0', onchange: (ev) => ((draft.km = Math.max(0, Number(ev.target.value) || 0)), re()) }))
               ),
-              h('div', { class: 'field' }, h('label', { for: 'ed-spesen' }, 'Spesen'), h('select', { id: 'ed-spesen', onchange: (ev) => ((draft.spesen = ev.target.value), re()) }, Object.entries(SPESEN_MODES).map(([k, v]) => h('option', { value: k, selected: draft.spesen === k }, v))))
+              h('div', { class: 'field' }, h('label', { for: 'ed-spesen' }, 'Spesen'), h('select', { id: 'ed-spesen', onchange: (ev) => ((draft.spesen = ev.target.value), re()) }, Object.entries(SPESEN_MODES).map(([k, v]) => h('option', { value: k, selected: draft.spesen === k }, v)))),
+              e.spesenGrossEUR ? mealsBox(draft, e, re) : null
             )
           : null,
         showTimes ? h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small ghost', onclick: () => openTripEditor(null, null, date) }, '+ Reise mit Übernachtung ab diesem Tag')) : null,
@@ -193,4 +194,28 @@ export function openDayEditor(date) {
     );
     return form;
   }
+}
+
+/** Gestellte Mahlzeiten: Haken setzen, Kürzung und Betrag sofort sehen. Standard: alles aus. */
+function mealsBox(draft, e, re) {
+  draft.meals = draft.meals || { b: false, l: false, d: false };
+  return h(
+    'div',
+    { class: 'field meals' },
+    h('div', { class: 'lbl' }, 'Mahlzeit gestellt'),
+    h(
+      'div',
+      { class: 'row wrap' },
+      Object.entries(MEALS).map(([k, m]) =>
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!draft.meals[k], onchange: (ev) => ((draft.meals = { ...draft.meals, [k]: ev.target.checked }), re()) }), h('span', null, m.label))
+      )
+    ),
+    h(
+      'p',
+      { class: 'mono small' },
+      e.mealCutEUR
+        ? fmtEUR(e.spesenGrossEUR) + ' − ' + fmtEUR(e.mealCutEUR) + ' = ' + fmtEUR(e.spesenEUR)
+        : 'Pauschale ' + fmtEUR(e.spesenGrossEUR) + ', keine Kürzung'
+    )
+  );
 }

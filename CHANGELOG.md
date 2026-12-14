@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.2.0 (14.12.2026)
+
+Gestellte Mahlzeiten kürzen die Spesen.
+
+- In **Tag bearbeiten** gibt es an Tagen mit Spesen 3 Haken: Frühstück, Mittagessen, Abendessen. Standard: alle aus, du setzt sie aktiv.
+- Kürzung nach § 9 Abs. 4a EStG: Frühstück 20 %, Mittag- und Abendessen je 40 % der vollen Tagespauschale. Inland 2026: 5,60 € und 11,20 €. Nie unter 0.
+- Der Betrag nach Kürzung steht direkt dabei, z.B. "14,00 € − 11,20 € = 2,80 €"
+- Woche, Monat, Jahr und Excel rechnen mit den gekürzten Spesen
+- **Excel:** neue Spalten "Pauschale", "Mahlzeiten gestellt" und "Kürzung" im Blatt "Tage"
+- Datenformat Version 4 (alte Daten bekommen automatisch "keine Mahlzeit gestellt")
+
 ## 1.1.0 (11.12.2026)
 
 Reisekonto und Ausblick.

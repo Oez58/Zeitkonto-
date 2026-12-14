@@ -245,7 +245,7 @@ await t('Migration 1 -> 2: Büro LE ergänzt, HQ heißt HQ MUC', () => {
     settings: { trackingStart: '2026-10-01', places: ['Home Office', 'Kunde', 'Reise', 'Messe', 'HQ'], awayPlaces: ['Kunde', 'Reise', 'Messe', 'HQ'] },
     days: { '2026-10-27': { blocks: [{ start: '08:00', end: '09:00', place: 'HQ' }] } },
   });
-  eq(m.schemaVersion, 3);
+  eq(m.schemaVersion, 4);
   eq(m.settings.places.join('|'), 'Büro LE|Home Office|Kunde|Reise|Messe|HQ MUC');
   eq(m.settings.awayPlaces.includes('HQ MUC'), true);
   eq(m.settings.awayPlaces.includes('Büro LE'), false);
@@ -367,6 +367,24 @@ await t('Excel enthält Reisen und Umbuchungen', () => {
   eq(txt.includes('xl/worksheets/sheet7.xml') && txt.includes('Umbuchungen'), true, 'Blätter vorhanden');
   mkdirSync(join(here, 'out'), { recursive: true });
   writeFileSync(join(here, 'out', 'reise.xlsx'), bytes);
+});
+
+await t('Spesen: gestellte Mahlzeiten kürzen die Pauschale', () => {
+  const s = base();
+  day(s, '2026-12-08', { blocks: [blk('07:00', '17:00', 'Kunde')], spesen: 'short', meals: { b: false, l: false, d: true } });
+  day(s, '2026-12-09', { blocks: [blk('08:00', '18:00', 'Kunde')], spesen: 'full', meals: { b: true, l: true, d: false } });
+  day(s, '2026-12-10', { blocks: [blk('08:00', '18:00', 'Kunde')], spesen: 'short', meals: { b: true, l: true, d: true } });
+  day(s, '2026-12-11', { blocks: [blk('08:00', '18:00', 'Home Office')], spesen: 'none', meals: { b: true, l: false, d: false } });
+  const m = migrate(s);
+  const e = (d) => evalDay(m, d, null, '2026-12-31');
+  eq([e('2026-12-08').spesenGrossEUR, e('2026-12-08').mealCutEUR, e('2026-12-08').spesenEUR], [14, 11.2, 2.8], 'Abendessen am Anreisetag');
+  eq(e('2026-12-09').spesenEUR, 11.2, 'voller Tag mit Frühstück und Mittag: 28 - 5,60 - 11,20');
+  eq(e('2026-12-10').spesenEUR, 0, 'nie unter 0');
+  eq(e('2026-12-10').mealCutEUR, 14, 'Kürzung höchstens die Pauschale');
+  eq(e('2026-12-11').mealCutEUR, 0, 'ohne Spesen keine Kürzung');
+  eq(e('2026-12-09').meals, ['b', 'l']);
+  eq(evalRange(m, '2026-12-01', '2026-12-31', null, '2026-12-31').spesenEUR, 14, 'Summe gekürzt: 2,80 + 11,20 + 0');
+  eq(migrate({ schemaVersion: 3, settings: {}, days: { '2026-12-01': { blocks: [] } } }).days['2026-12-01'].meals, { b: false, l: false, d: false }, 'alte Daten: alles aus');
 });
 
 await t('Backup hin und zurück', () => {

@@ -2,7 +2,7 @@
 
 import { evalRange, monthlyBalances, contractFor, vacationAccount, absencePeriods, balanceThrough, transferList, transfersTotal, tripList, travelAccount } from '../core/calc.js';
 import { addDays, fmtHM, toMin, WD_SHORT, weekday, MONTHS, todayISO, nowPoint, fmtDate } from '../core/dates.js';
-import { ABSENCE, SPECIAL_MODES } from '../core/model.js';
+import { ABSENCE, SPECIAL_MODES, MEALS } from '../core/model.js';
 import { buildXlsx } from './xlsx.js';
 import { APP_VERSION } from '../version.js';
 
@@ -62,6 +62,9 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
       e.date <= today ? h(bal) : null,
       e.vacationDays || null,
       e.km || null,
+      e.spesenGrossEUR || null,
+      e.meals.map((k) => MEALS[k].label).join(', '),
+      e.mealCutEUR ? -e.mealCutEUR : null,
       e.spesenEUR || null,
       e.warnings.map((w) => w.text).join(' '),
       e.day?.note || '',
@@ -80,7 +83,7 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
   }
   dayRows.push({
     bold: true,
-    cells: ['Summe', '', '', '', '', '', '', null, h(range.workedMin), h(range.effSollToDateMin), h(range.diffMin), h(transfersTotal(state, start, to)) || null, bal != null ? h(bal) : null, range.vacationDays || null, range.km || null, range.spesenEUR || null, '', ''],
+    cells: ['Summe', '', '', '', '', '', '', null, h(range.workedMin), h(range.effSollToDateMin), h(range.diffMin), h(transfersTotal(state, start, to)) || null, bal != null ? h(bal) : null, range.vacationDays || null, range.km || null, range.days.reduce((a, x) => a + x.spesenGrossEUR, 0) || null, '', -range.days.reduce((a, x) => a + x.mealCutEUR, 0) || null, range.spesenEUR || null, '', ''],
   });
 
   // Monate
@@ -193,6 +196,9 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
         { header: 'Saldo (Std.)', width: 11, type: 'num' },
         { header: 'Urlaub (Tage)', width: 12, type: 'num' },
         { header: 'km', width: 7, type: 'int' },
+        { header: 'Pauschale', width: 10, type: 'eur' },
+        { header: 'Mahlzeiten gestellt', width: 22 },
+        { header: 'Kürzung', width: 10, type: 'eur' },
         { header: 'Spesen', width: 10, type: 'eur' },
         { header: 'Hinweise', width: 50 },
         { header: 'Notiz', width: 30 },
@@ -224,7 +230,7 @@ export function buildReport(state, from, to, title = 'Zeitkonto') {
         { header: 'Krank (Tage)', width: 12, type: 'num' },
         { header: 'km', width: 8, type: 'int' },
         { header: 'km-Pauschale', width: 13, type: 'eur' },
-        { header: 'Spesen', width: 11, type: 'eur' },
+        { header: 'Spesen (gekürzt)', width: 14, type: 'eur' },
         { header: 'Status', width: 14 },
       ],
       rows: monthRows,

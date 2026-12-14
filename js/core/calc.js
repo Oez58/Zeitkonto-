@@ -3,7 +3,7 @@
 
 import { addDays, monthEnd, monthStart, rangeDays, toMin, weekday, todayISO } from './dates.js';
 import { holidayName, specialDayKey, SPECIAL_LABEL } from './holidays.js';
-import { ABSENCE, hasContent, TRAVEL_PLACE } from './model.js';
+import { ABSENCE, hasContent, TRAVEL_PLACE, MEALS } from './model.js';
 
 // Gesetzliche Grenzen (Arbeitszeitgesetz)
 export const LIMITS = {
@@ -128,6 +128,9 @@ export function evalDay(state, date, now = null, today = todayISO()) {
     warnings: [],
     awayMin: 0,
     spesenEUR: 0,
+    spesenGrossEUR: 0,
+    mealCutEUR: 0,
+    meals: [],
     km: 0,
     kmEUR: 0,
     places: [],
@@ -240,6 +243,13 @@ export function evalDay(state, date, now = null, today = todayISO()) {
     if (mode === 'short') res.spesenEUR = s.spesen.rateShort;
     else if (mode === 'full') res.spesenEUR = s.spesen.rateFull;
     else if (mode === 'auto' && res.awayMin > LIMITS.spesenAwayMin) res.spesenEUR = s.spesen.rateShort;
+    // Gestellte Mahlzeiten: Kürzung von der vollen Tagespauschale, höchstens bis 0.
+    res.spesenGrossEUR = res.spesenEUR;
+    const meals = day.meals || {};
+    const cut = Object.entries(MEALS).reduce((a, [k, m]) => a + (meals[k] ? m.share * s.spesen.rateFull : 0), 0);
+    res.mealCutEUR = Math.round(Math.min(res.spesenGrossEUR, cut) * 100) / 100;
+    res.spesenEUR = Math.round((res.spesenGrossEUR - res.mealCutEUR) * 100) / 100;
+    res.meals = Object.keys(MEALS).filter((k) => meals[k]);
     res.km = day.km || 0;
     res.kmEUR = res.km * s.spesen.kmRate;
   }

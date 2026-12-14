@@ -516,3 +516,7 @@ button.chip-status { border: 0; cursor: pointer; font-family: inherit; }
 .outlook dd.strong { font-weight: 700; }
 ul.list { list-style: none; margin: 0; padding: 0; }
 .tiles.two { grid-template-columns: 1fr 1fr; }
+
+/* 1.2.0: gestellte Mahlzeiten */
+.meals .row { gap: 14px; }
+.meals p { margin: 4px 0 0; }

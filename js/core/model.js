@@ -7,7 +7,7 @@
 
 import { isISODate, toMin } from './dates.js';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const DEFAULT_PLACES = ['Büro LE', 'Home Office', 'Kunde', 'Reise', 'Messe', 'HQ MUC'];
 export const TRAVEL_PLACE = 'Reise';
@@ -24,6 +24,14 @@ export const SPECIAL_MODES = {
   work: 'Normaler Arbeitstag',
   half: 'Halber Tag geschenkt',
   free: 'Ganzer Tag geschenkt',
+};
+
+// Gestellte Mahlzeiten kürzen die Verpflegungspauschale (§ 9 Abs. 4a EStG):
+// Frühstück 20 %, Mittag- und Abendessen je 40 % der vollen Tagespauschale (rateFull). Nie unter 0.
+export const MEALS = {
+  b: { label: 'Frühstück', short: 'F', share: 0.2 },
+  l: { label: 'Mittagessen', short: 'M', share: 0.4 },
+  d: { label: 'Abendessen', short: 'A', share: 0.4 },
 };
 
 export const SPESEN_MODES = {
@@ -78,6 +86,7 @@ export function emptyDay(date) {
     absence: null, // { kind: 'urlaub'|'krank'|'ausgleich'|'firmenfrei', portion: 1|0.5 }
     km: 0,
     spesen: 'auto',
+    meals: { b: false, l: false, d: false }, // gestellte Mahlzeiten, kürzen die Spesen
     note: '',
   };
 }
@@ -91,7 +100,8 @@ export function hasContent(day) {
     day.km ||
     day.pauseExtraMin ||
     (day.note && day.note.trim()) ||
-    (day.spesen && day.spesen !== 'auto')
+    (day.spesen && day.spesen !== 'auto') ||
+    (day.meals && (day.meals.b || day.meals.l || day.meals.d))
   );
 }
 
@@ -120,6 +130,12 @@ const MIGRATIONS = {
     s.trips = s.trips && typeof s.trips === 'object' ? s.trips : {};
     s.transfers = s.transfers && typeof s.transfers === 'object' ? s.transfers : {};
     s.schemaVersion = 3;
+    return s;
+  },
+  // 3 -> 4: gestellte Mahlzeiten pro Tag (meals), Standard alle aus.
+  3: (s) => {
+    for (const d of Object.values(s.days || {})) if (d && !d.deleted && !d.meals) d.meals = { b: false, l: false, d: false };
+    s.schemaVersion = 4;
     return s;
   },
 };
@@ -217,6 +233,7 @@ export function normalizeDay(date, d) {
   out.km = Math.max(0, num(d.km));
   out.note = String(d.note || '');
   out.spesen = SPESEN_MODES[d.spesen] ? d.spesen : 'auto';
+  out.meals = { b: !!d.meals?.b, l: !!d.meals?.l, d: !!d.meals?.d };
   if (d.absence && ABSENCE[d.absence.kind]) {
     out.absence = { kind: d.absence.kind, portion: d.absence.portion === 0.5 ? 0.5 : 1 };
   } else out.absence = null;
